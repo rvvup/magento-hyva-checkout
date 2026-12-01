@@ -8,6 +8,12 @@ import { expect } from "@playwright/test";
 export default class RvvupCardForm {
   static APPROVED_CARD = "4111111111111111";
 
+  // Mastercard test cards of the 3DS sandbox: the first authenticates without a challenge, the
+  // second always mandates one.
+  static FRICTIONLESS_CARD = "5204247750001471";
+
+  static CHALLENGE_CARD = "5200000000001104";
+
   static EXPIRY = "12/33";
 
   static CVV = "123";
