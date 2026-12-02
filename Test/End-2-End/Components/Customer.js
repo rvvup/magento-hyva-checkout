@@ -43,7 +43,7 @@ export default class Customer {
    * four digits, which the card renderer prints.
    */
   storedCard(last4) {
-    return this.page.getByText(last4, { exact: false });
+    return this.page.getByText(`ending ${last4}`).locator("visible=true");
   }
 
   async deleteStoredCard() {

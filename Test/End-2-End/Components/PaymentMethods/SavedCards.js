@@ -37,10 +37,28 @@ export default class SavedCards {
    * Answers the 3DS challenge the sandbox mandates for the challenge test card.
    */
   async completeThreeDsChallenge() {
-    const frame = this.page.frameLocator("#Cardinal-CCA-IFrame");
-    const code = frame.getByPlaceholder("Enter Code Here");
-    await code.waitFor({ state: "visible", timeout: 30000 });
-    await code.fill("1234");
-    await code.press("Enter");
+    // The challenge renders in a frame nested inside the Basis Theory 3DS frame, with no stable id,
+    // so look for it by what it shows.
+    let challenge = null;
+    await expect
+      .poll(
+        async () => {
+          for (const frame of this.page.frames()) {
+            const heading = frame.getByRole("heading", {
+              name: "3D Secure 2 Challenge",
+            });
+            if (await heading.isVisible().catch(() => false)) {
+              challenge = frame;
+              return true;
+            }
+          }
+          return false;
+        },
+        { timeout: 60000, message: "the 3DS challenge did not appear" },
+      )
+      .toBe(true);
+
+    await challenge.getByRole("textbox", { name: "Enter your passcode" }).fill("1234");
+    await challenge.getByRole("button", { name: "Submit" }).click();
   }
 }
