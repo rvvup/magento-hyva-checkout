@@ -59,7 +59,7 @@ export default class Customer {
     // Deleting asks for a confirmation in an Alpine modal.
     const confirmation = this.page
       .getByRole("dialog")
-      .getByRole("button", { name: "Delete" });
+      .getByRole("button", { name: "OK" });
     await expect(confirmation).toBeVisible();
     await confirmation.click();
 
