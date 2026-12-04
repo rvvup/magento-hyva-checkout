@@ -20,12 +20,28 @@ export default class VisitCheckoutPayment {
     await this.goToPaymentStep();
   }
 
-  async fillShippingDetails() {
-    this.guestEmail = uuidv7() + "@example.com";
+  /**
+   * The same journey for a logged in customer: the email is known from the account, so only the
+   * address is entered.
+   */
+  async visitAsCustomer() {
+    await new Cart(this.page).addStandardItemToCart();
 
-    await this.page
-      .getByLabel("Email address", { exact: true })
-      .fill(this.guestEmail);
+    await this.page.goto("./checkout");
+
+    await this.fillShippingDetails({ withEmail: false });
+    await this.selectShippingMethod();
+    await this.goToPaymentStep();
+  }
+
+  async fillShippingDetails({ withEmail = true } = {}) {
+    if (withEmail) {
+      this.guestEmail = uuidv7() + "@example.com";
+
+      await this.page
+        .getByLabel("Email address", { exact: true })
+        .fill(this.guestEmail);
+    }
     await this.page.getByLabel("First name").first().fill("John");
     await this.page.getByLabel("Last name").first().fill("Doe");
     await this.page.getByLabel("Street address").first().fill("123 Main St");
