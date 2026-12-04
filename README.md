@@ -17,6 +17,19 @@ After that, run setup:upgrade to install the plugin:
 ```bash
 bin/magento setup:upgrade
 ```
+## Supported versions
+
+The module installs on Hyvä Checkout `^1.1` (below 1.3.8 it also needs `hyva-themes/magento2-hyva-checkout-frontend-api`, see `composer.json`). Hyvä Checkout 1.4 (Magewire 3) is not supported.
+
+The end to end tests, including the saved cards flows, run against Magento 2.4.7 with these Hyvä Checkout versions:
+
+| Hyvä Checkout | Tested |
+|---|---|
+| 1.3.8 to 1.3.14 | Every pull request |
+| latest (1.3.16 at the time of writing) | Every pull request |
+
+Saved cards (the "Save this card" opt in, paying with a saved card and managing cards in My Account) are only verified on 1.3.8 and later, and only for the inline card flow. Older versions of Hyvä Checkout are not covered by the tests.
+
 ## Dockerized Setup of Test Store
 
 If you would like to have a quick local installation of the plugin on a magento store (for testing), you can follow these steps:
