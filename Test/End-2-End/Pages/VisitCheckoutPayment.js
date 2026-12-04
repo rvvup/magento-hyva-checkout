@@ -29,7 +29,19 @@ export default class VisitCheckoutPayment {
 
     await this.page.goto("./checkout");
 
-    await this.fillShippingDetails({ withEmail: false });
+    // A customer who has already ordered gets the address back from the address book on newer Hyva
+    // Checkout versions, so there is no form to fill in.
+    const form = this.page.getByLabel("First name").first();
+    const savedAddress = this.page.getByRole("button", { name: "New Address" });
+    await expect(async () => {
+      expect(
+        (await form.isVisible()) || (await savedAddress.isVisible()),
+      ).toBe(true);
+    }).toPass({ timeout: 30000 });
+
+    if (!(await savedAddress.isVisible())) {
+      await this.fillShippingDetails({ withEmail: false });
+    }
     await this.selectShippingMethod();
     await this.goToPaymentStep();
   }
