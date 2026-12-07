@@ -228,6 +228,21 @@ use Magento\Framework\View\Element\Template;
                 card.mount({selector: mountSelector});
             };
 
+            const READY_TIMEOUT_MS = 15000;
+
+            const waitUntilReady = (timeoutMs) => {
+                if (isReady) {
+                    return Promise.resolve(true);
+                }
+                return new Promise((resolve) => {
+                    const timer = setTimeout(() => resolve(false), timeoutMs);
+                    readyCallbacks.push(() => {
+                        clearTimeout(timer);
+                        resolve(true);
+                    });
+                });
+            };
+
             const renderCardForm = async () => {
                 let card;
                 try {
@@ -264,7 +279,9 @@ use Magento\Framework\View\Element\Template;
                     },
 
                     validate: async function () {
-                        if (!isReady) {
+                        /* The SDK reports ready asynchronously, and a shopper paying with a saved card
+                           can submit before it has, so wait for it instead of failing at once. */
+                        if (!(await waitUntilReady(READY_TIMEOUT_MS))) {
                             showError(messages.formUnavailable);
                             return false;
                         }
