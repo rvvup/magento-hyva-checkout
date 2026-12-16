@@ -11,6 +11,9 @@ bin/magento config:set general/country/default GB
 bin/magento config:set shipping/origin/country_id GB
 bin/magento config:set general/locale/timezone Europe/London
 bin/magento config:set general/locale/code en_GB
+# The test store is served over plain HTTP. Rvvup returns the shopper to the store from the pay by bank journey
+# through URLs built from the secure base URL, which Bitnami defaults to https on the same port and nothing serves.
+bin/magento config:set web/secure/base_url "http://$MAGENTO_HOST/"
 bin/magento config:set carriers/freeshipping/active 1
 if [ "$RVVUP_HYVA_CHECKOUT_VERSION" == "local" ]; then
   bin/magento deploy:mode:set developer

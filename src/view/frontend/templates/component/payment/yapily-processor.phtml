@@ -1,26 +1,226 @@
 <?php
 declare(strict_types=1);
 
-use Magento\Framework\View\Element\Template;
 use Magento\Framework\Escaper;
+use Magento\Framework\View\Element\Template;
 
 /** @var Template $block */
 /** @var Escaper $escaper */
+/** @var \Rvvup\PaymentsHyvaCheckout\Magewire\Checkout\Payment\YapilyProcessor $magewire */
 /** @var Hyva\Theme\ViewModel\HyvaCsp $hyvaCsp */
 ?>
-<div wire:ignore>
-<script>
-    hyvaCheckout.api.after(() => {
-        hyvaCheckout.payment.registerMethod({
-            code: 'rvvup_YAPILY',
+<div id="rvvup-pay-by-bank-inline"
+     data-quoteamount="<?= $escaper->escapeHtmlAttr($magewire->quoteAmount) ?>"
+     data-quotecurrency="<?= $escaper->escapeHtmlAttr($magewire->quoteCurrency) ?>">
+    <script>
+        hyvaCheckout.api.after(() => {
+            const blockName = '<?= $escaper->escapeJs($block->getNameInLayout()) ?>';
 
-            method: {
-                placeOrder: async function () {
-                    return Magewire.find('<?= $escaper->escapeJs($block->getNameInLayout()) ?>').placeOrder();
+            const messages = {
+                canceled: '<?= $escaper->escapeJs(__('Payment canceled')) ?>',
+                declined: '<?= $escaper->escapeJs(__('Your payment was declined. Please try again or use a different payment method.')) ?>',
+                amountOutOfLimit: '<?= $escaper->escapeJs(__('Pay by Bank is not available for this order amount. Please use a different payment method.')) ?>',
+                failed: '<?= $escaper->escapeJs(__('Your payment could not be completed. Please try again or use another method.')) ?>',
+                unavailable: '<?= $escaper->escapeJs(__('Pay by Bank could not be loaded. Please refresh the page and try again.')) ?>',
+            };
+
+            /* Failure codes of the paymentFailed event the shopper can act on. */
+            const CANCELED_CODE = 'canceled';
+            const DECLINED_CODE = 'declined';
+            const AMOUNT_OUT_OF_LIMIT_CODE = 'amount_out_of_limit';
+
+            /* The element is created when the shopper selects the method, a transient failure at that point
+               must not take pay by bank away for the rest of the checkout. */
+            const CREATE_ATTEMPTS = 3;
+            const CREATE_RETRY_DELAY_MS = 2000;
+
+            /* Of the errors the SDK raises this is the only one worded for a shopper, the rest are internal
+               and get replaced before they reach the message area. */
+            const VALIDATION_ERROR_NAME = 'RvvupValidationError';
+
+            let payByBankPromise = null;
+            let isWired = false;
+            let activePayment = null;
+
+            const getQuoteTotal = () => {
+                const dataSet = document.getElementById('rvvup-pay-by-bank-inline').dataset;
+                return {
+                    amount: dataSet.quoteamount,
+                    currency: dataSet.quotecurrency
+                };
+            };
+
+            const showError = (message) => {
+                hyvaCheckout.payment.dispatchExceptionMessage(message, 'error');
+            };
+
+            const failureMessage = (code) => {
+                switch (code) {
+                    case CANCELED_CODE:
+                        return messages.canceled;
+                    case DECLINED_CODE:
+                        return messages.declined;
+                    case AMOUNT_OUT_OF_LIMIT_CODE:
+                        return messages.amountOutOfLimit;
+                    default:
+                        return messages.failed;
                 }
-            }
+            };
+
+            const createPayByBank = async () => {
+                if (!window.rvvup_sdk || !rvvup_parameters.checkout || !rvvup_parameters.checkout.token) {
+                    throw new Error('The Rvvup SDK or the checkout token is unavailable.');
+                }
+                const payByBank = await window.rvvup_sdk.createPaymentMethod('PAY_BY_BANK', {
+                    checkoutSessionKey: rvvup_parameters.checkout.token,
+                    paymentRequest: {total: getQuoteTotal()},
+                });
+                /* submit() throws when the element is not ready, and a method that is not enabled for the SDK
+                   can only dead-end the shopper, so check both before anything is offered. */
+                if (!(await payByBank.canMakePayment())) {
+                    throw new Error('The Pay by Bank payment method is not enabled.');
+                }
+                return payByBank;
+            };
+
+            const createPayByBankWithRetry = async () => {
+                for (let attempt = 1; ; attempt++) {
+                    try {
+                        return await createPayByBank();
+                    } catch (error) {
+                        if (attempt >= CREATE_ATTEMPTS) {
+                            throw error;
+                        }
+                        await new Promise(resolve => setTimeout(resolve, CREATE_RETRY_DELAY_MS));
+                    }
+                }
+            };
+
+            const getPayByBank = () => {
+                if (payByBankPromise === null) {
+                    payByBankPromise = createPayByBankWithRetry().catch(error => {
+                        /* Drop the rejected promise so selecting the method again retries. */
+                        payByBankPromise = null;
+                        throw error;
+                    });
+                }
+                return payByBankPromise;
+            };
+
+            /* Only ever rejects: a successful payment navigates away, and leaving the promise pending
+               keeps the place order button and the rest of the form locked until the browser leaves. */
+            const settlePayment = (handler) => {
+                if (activePayment === null) {
+                    return;
+                }
+                const payment = activePayment;
+                activePayment = null;
+                handler(payment);
+            };
+
+            const failPayment = (message) => settlePayment(payment => payment.reject(message));
+
+            const completePayment = () => {
+                if (activePayment === null || !activePayment.redirectUrl) {
+                    failPayment(messages.failed);
+                    return;
+                }
+                window.rvvupLoader?.show();
+                window.location.href = activePayment.redirectUrl;
+            };
+
+            const wirePayByBank = (payByBank) => {
+                if (isWired) {
+                    return;
+                }
+                isWired = true;
+
+                payByBank.on('beforePaymentAuth', async () => {
+                    /* The Rvvup payment session is only created once the shopper submits, so nothing is left
+                       behind when they never do. */
+                    const component = Magewire.find(blockName);
+                    try {
+                        await component.createPaymentSession(rvvup_parameters.checkout.id);
+                    } catch (error) {
+                        console.error('Rvvup: creating the payment session failed', error);
+                        failPayment(messages.failed);
+                        return false;
+                    }
+
+                    const result = component.paymentSessionResult;
+                    if (!result || !result.paymentSessionId) {
+                        failPayment(messages.failed);
+                        return false;
+                    }
+                    if (activePayment !== null) {
+                        activePayment.redirectUrl = result.redirectUrl;
+                    }
+                    return {paymentSessionId: result.paymentSessionId};
+                });
+                payByBank.on('paymentAuthorized', () => completePayment());
+                payByBank.on('paymentCaptured', () => completePayment());
+                payByBank.on('paymentFailed', (data) => failPayment(failureMessage(data && data.code)));
+                payByBank.on('error', (error) => {
+                    console.error('Rvvup: the pay by bank payment failed', error);
+                    failPayment(
+                        error && error.name === VALIDATION_ERROR_NAME && error.message
+                            ? error.message
+                            : messages.failed
+                    );
+                });
+            };
+
+            const placePayByBank = async () => {
+                const payByBank = await getPayByBank().catch(() => null);
+                if (payByBank === null) {
+                    throw messages.unavailable;
+                }
+                wirePayByBank(payByBank);
+
+                return new Promise((resolve, reject) => {
+                    activePayment = {
+                        redirectUrl: null,
+                        reject: (message) => {
+                            window.rvvupLoader?.hide();
+                            reject(message);
+                        }
+                    };
+
+                    /* The SDK checks the order amount against the limits of the method on submit. */
+                    payByBank.update({paymentRequest: {total: getQuoteTotal()}});
+                    Promise.resolve(payByBank.submit()).catch(() => failPayment(messages.failed));
+                });
+            };
+
+            hyvaCheckout.payment.registerMethod({
+                code: 'rvvup_YAPILY',
+
+                method: {
+                    initialize: async function () {
+                        /* Created when the method is selected, well before place order. */
+                        try {
+                            wirePayByBank(await getPayByBank());
+                        } catch (error) {
+                            console.error('Rvvup: creating the pay by bank payment method failed', error);
+                            showError(messages.unavailable);
+                        }
+                    },
+
+                    /* Pay by bank has no form, and Hyva has already run its own validation. */
+                    validate: async function () {
+                        return true;
+                    },
+
+                    placeOrder: () => placePayByBank(),
+
+                    /* Without this Hyva only logs the failure to the console, leaving the shopper with
+                       a checkout that silently stops. */
+                    handleException: async function ({exception}) {
+                        showError(typeof exception === 'string' ? exception : messages.failed);
+                    }
+                }
+            });
         });
-    });
-</script>
+    </script>
 <?php $hyvaCsp->registerInlineScript() ?>
 </div>
