@@ -5,6 +5,10 @@ import { expect } from "@playwright/test";
  * its own cross origin iframe whose id is a random uuid, so everything is addressed through the
  * stable wrapper the SDK mounts them into.
  */
+// A number the card bank switcher recognises as a Barclays one, so it offers to pay with that bank. It is not a
+// payable card, never submit it as one.
+export const BANK_SWITCHER_TEST_CARD_NUMBER = "4929430000000009";
+
 export default class RvvupCardForm {
   static APPROVED_CARD = "4111111111111111";
 
@@ -53,6 +57,33 @@ export default class RvvupCardForm {
     await this.numberField().fill(cardNumber);
     await this.expiryField().fill(RvvupCardForm.EXPIRY);
     await this.cvvField().fill(RvvupCardForm.CVV);
+  }
+
+  /**
+   * The bank switcher reacts to the number as it is typed, which filling the field does not do.
+   */
+  async typeCardDetails(cardNumber) {
+    await this.shouldBeMounted();
+
+    await this.numberField().click();
+    await this.numberField().pressSequentially(cardNumber, { delay: 80 });
+    await this.expiryField().fill(RvvupCardForm.EXPIRY);
+    await this.cvvField().fill(RvvupCardForm.CVV);
+  }
+
+  bankSwitcher() {
+    return this.page.getByRole("button", { name: /pay with barclays/i });
+  }
+
+  async chooseBankInSwitcher() {
+    await this.bankSwitcher().click();
+    await this.page.getByText("Barclays", { exact: true }).first().click();
+  }
+
+  async cancelBankInSwitcher() {
+    await this.page
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
   }
 
   async placeOrder() {

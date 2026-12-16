@@ -170,6 +170,8 @@ use Magento\Framework\View\Element\Template;
                 });
             };
 
+            /* Also the way the card form pays with a bank, once the shopper chose one in its bank switcher.
+               The SDK carries that bank over to the pay by bank element. */
             const placePayByBank = async () => {
                 const payByBank = await getPayByBank().catch(() => null);
                 if (payByBank === null) {
@@ -191,6 +193,13 @@ use Magento\Framework\View\Element\Template;
                     Promise.resolve(payByBank.submit()).catch(() => failPayment(messages.failed));
                 });
             };
+
+            /* The element is created ahead of the submit, as the SDK throws from submit() when it is not ready. */
+            const preparePayByBank = () => getPayByBank().then(wirePayByBank).catch(error => {
+                console.error('Rvvup: creating the pay by bank payment method failed', error);
+            });
+
+            window.rvvupPayByBank = {placeOrder: placePayByBank, prepare: preparePayByBank};
 
             hyvaCheckout.payment.registerMethod({
                 code: 'rvvup_YAPILY',

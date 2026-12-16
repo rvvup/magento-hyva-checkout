@@ -60,6 +60,32 @@ use Magento\Framework\View\Element\Template;
                 }
             });
 
+            /* What the shopper intends to pay with: the card, or the bank they chose in the bank switcher
+               of the card form. Kept on window, like the SDK element, so it survives Hyva re-rendering the
+               payment step and the shopper switching to another method and back. The Alpine component of
+               the card form (card.phtml) follows it through the event. */
+            const BANK_SWITCHER_SELECT = 'select';
+            const BANK_SWITCHER_CANCEL = 'cancel';
+            const BANK_SWITCHER_EVENT = 'rvvup-bank-switcher';
+
+            window.rvvupBankSwitcher = window.rvvupBankSwitcher || {selected: false, bankName: ''};
+
+            const isPayByBankSelected = () => window.rvvupBankSwitcher.selected && Boolean(window.rvvupPayByBank);
+
+            const setBankSwitcher = (selected, bankName) => {
+                window.rvvupBankSwitcher.selected = selected;
+                window.rvvupBankSwitcher.bankName = bankName;
+                window.dispatchEvent(new CustomEvent(BANK_SWITCHER_EVENT, {detail: window.rvvupBankSwitcher}));
+            };
+
+            /* Alpine state of the card form: hides what only applies to a card payment while a bank is chosen. */
+            window.rvvupCardIntent = () => ({
+                payByBank: window.rvvupBankSwitcher.selected,
+                follow(event) {
+                    this.payByBank = event.detail.selected;
+                },
+            });
+
             const getQuoteTotal = () => {
                 const dataSet = document.getElementById('rvvup-card-inline').dataset;
                 return {
@@ -202,6 +228,15 @@ use Magento\Framework\View\Element\Template;
                     }
                     return {paymentSessionId: result.paymentSessionId};
                 });
+                /* The SDK only shows the "Pay with your bank" banner while something listens for this. */
+                card.on('bankSwitcherClick', (data) => {
+                    if (data && data.action === BANK_SWITCHER_SELECT) {
+                        setBankSwitcher(true, data.bankName || '');
+                        window.rvvupPayByBank?.prepare();
+                    } else if (data && data.action === BANK_SWITCHER_CANCEL) {
+                        setBankSwitcher(false, '');
+                    }
+                });
                 card.on('paymentAuthorized', () => completePayment());
                 card.on('paymentCaptured', () => completePayment());
                 card.on('paymentFailed', (data) => {
@@ -276,9 +311,16 @@ use Magento\Framework\View\Element\Template;
                            once the shopper types, so validity must not outlive its form. */
                         isFormValid = false;
                         markCardFormInvalid(false);
+                        /* The same goes for a bank chosen in the switcher: the SDK forgets it with the form,
+                           but only reports so a while after mounting again. */
+                        setBankSwitcher(false, '');
                     },
 
                     validate: async function () {
+                        /* The card form is not what is paid with while a bank is chosen. */
+                        if (isPayByBankSelected()) {
+                            return true;
+                        }
                         /* The SDK reports ready asynchronously, and a shopper paying with a saved card
                            can submit before it has, so wait for it instead of failing at once. */
                         if (!(await waitUntilReady(READY_TIMEOUT_MS))) {
@@ -300,6 +342,10 @@ use Magento\Framework\View\Element\Template;
                     },
 
                     placeOrder: async function () {
+                        if (isPayByBankSelected()) {
+                            return window.rvvupPayByBank.placeOrder();
+                        }
+
                         const card = await getCard().catch(() => null);
                         if (card === null) {
                             throw messages.formUnavailable;
