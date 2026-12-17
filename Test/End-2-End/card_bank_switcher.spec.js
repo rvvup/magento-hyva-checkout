@@ -5,6 +5,8 @@ import RvvupCardForm, {
   BANK_SWITCHER_TEST_CARD_NUMBER,
 } from "./Components/PaymentMethods/RvvupCardForm";
 import getCardFlow, { INLINE } from "./Components/CardFlow";
+import Admin from "./Components/Admin";
+import CheckoutSuccess from "./Pages/CheckoutSuccess";
 import Customer from "./Components/Customer";
 import SavedCards from "./Components/PaymentMethods/SavedCards";
 import {
@@ -118,4 +120,58 @@ test("a customer is not offered to save the card while a bank is chosen", async 
 
   await card.cancelBankInSwitcher();
   await expect(savedCards.saveCheckbox()).toBeVisible();
+});
+
+// The saved cards and the bank switcher share the card form. Choosing a saved card hides the card form
+// without the SDK reporting that the bank is no longer chosen, so the saved card has to win.
+test("a saved card takes priority over a bank chosen in the switcher", async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  test.skip(
+    (await getCardFlow(page)) !== INLINE,
+    "the merchant does not have the card INLINE flow",
+  );
+
+  await new Customer(page).register();
+  const visitCheckoutPayment = new VisitCheckoutPayment(page);
+  await visitCheckoutPayment.visitAsCustomer();
+  test.skip(
+    !(await page.evaluate(
+      () => rvvup_parameters?.settings?.card?.savedCardsEnabled === true,
+    )),
+    "the merchant has saved cards disabled",
+  );
+
+  // A first order saves a card for the customer.
+  const savedCards = new SavedCards(page);
+  await savedCards.selectCard();
+  await savedCards.cardForm.fill(RvvupCardForm.FRICTIONLESS_CARD);
+  await savedCards.saveCheckbox().check();
+  await savedCards.cardForm.placeOrder();
+  await new CheckoutSuccess(page).waitForSuccess();
+
+  // The second checkout chooses a bank in the switcher, then the saved card.
+  await visitCheckoutPayment.visitAsCustomer();
+  await savedCards.selectCard();
+  await savedCards.options().last().check();
+  await savedCards.cardForm.typeCardDetails(BANK_SWITCHER_TEST_CARD_NUMBER);
+  await savedCards.cardForm.chooseBankInSwitcher();
+  await savedCards.selectSavedCard();
+
+  // The bank is kept for when the shopper goes back to a new card.
+  await savedCards.options().last().check();
+  await expect(page.getByText(/paying with barclays/i)).toBeVisible();
+  await savedCards.selectSavedCard();
+
+  await savedCards.cardForm.placeOrder();
+
+  // The order is paid with the saved card: no bank overlay, and a paid card order.
+  const checkoutSuccess = new CheckoutSuccess(page);
+  await checkoutSuccess.waitForSuccess();
+  await expect(page.locator("#rvvup-overlay")).toHaveCount(0);
+  await new Admin(page).expectOrderState(
+    await checkoutSuccess.getOrderNumber(),
+    "processing",
+  );
 });

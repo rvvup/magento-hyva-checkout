@@ -91,7 +91,12 @@ use Magento\Framework\View\Element\Template;
             const BANK_SWITCHER_CANCEL = 'cancel';
             const BANK_SWITCHER_EVENT = 'rvvup-bank-switcher';
 
-            const isPayByBankSelected = () => window.rvvupBankSwitcher.selected && Boolean(window.rvvupPayByBank);
+            /* A saved card wins over a bank chosen in the switcher. Choosing one hides the card form without the
+               SDK reporting that the bank is no longer chosen, and the bank is still there when the shopper
+               goes back to a new card. */
+            const isPayByBankSelected = () => window.rvvupBankSwitcher.selected
+                && getSelectedSavedCard() === ''
+                && Boolean(window.rvvupPayByBank);
 
             const setBankSwitcher = (selected, bankName) => {
                 window.rvvupBankSwitcher.selected = selected;
