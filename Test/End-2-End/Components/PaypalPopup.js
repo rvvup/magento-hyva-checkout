@@ -17,8 +17,11 @@ export default class PaypalPopup {
 
     // After logging in PayPal first shows a spinner on the button while it loads the funding options, which can take
     // longer than the default action timeout.
+    // PayPal serves its approval page in two versions: the old button has a test id, the new one is labelled
+    // "Review Order".
     await this.popup
       .getByTestId("submit-button-initial")
+      .or(this.popup.getByRole("button", { name: "Review Order" }))
       .click({ timeout: 60000 });
   }
 
