@@ -10,7 +10,8 @@ async function selectSwatch(page, label) {
 
 async function monthlyPrice(container) {
   const text = await container.getByText(/p\/m/).first().textContent();
-  return text.match(/£\d+\.\d{2} p\/m/)[0];
+  // Whole pounds are shown without decimals ("£5 p/m"), others with them ("£4.50 p/m").
+  return text.match(/£[\d,]+(?:\.\d{2})? p\/m/)[0];
 }
 
 test("updates the ZRF widget visibility when the selected swatch changes", async ({
@@ -59,7 +60,7 @@ test("renders the ZRF widget on the standard product page", async ({
   const container = page.locator("#rvvup-zrf-widget-container");
   await expect(container).toBeVisible();
   await expect(
-    container.getByText(/Or from £\d+\.\d{2} p\/m, at \d+\.\d{2}%/),
+    container.getByText(/Or from £[\d,]+(?:\.\d{2})? p\/m, at \d+\.\d{2}%/),
   ).toBeVisible();
 });
 

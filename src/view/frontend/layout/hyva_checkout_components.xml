@@ -14,6 +14,10 @@
                 </arguments>
             </block>
 
+            <block name="checkout.payment.method.rvvup_YAPILY"
+                   as="rvvup_YAPILY"
+                   template="Rvvup_PaymentsHyvaCheckout::component/payment/method/pay-by-bank.phtml"/>
+
             <block name="checkout.payment.method.rvvup_PAYPAL"
                    as="rvvup_PAYPAL"
                    template="Rvvup_PaymentsHyvaCheckout::component/payment/method/paypal.phtml">

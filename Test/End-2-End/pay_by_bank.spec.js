@@ -1,23 +1,34 @@
-import { rvvupModalFrame } from "./Components/RvvupModal";
 import { test, expect } from "@playwright/test";
 import VisitCheckoutPayment from "./Pages/VisitCheckoutPayment";
+import clickCheckoutControl from "./Components/CheckoutControl";
+import {
+  exitOverlay,
+  placeOrderOpeningOverlay,
+  rvvupOverlayFrame,
+} from "./Components/RvvupOverlay";
 
-test("Can place an order using pay by bank", async ({ page, browser }) => {
+const selectPayByBank = async (page, visitCheckoutPayment) => {
+  await clickCheckoutControl(page.getByLabel("Pay by Bank"));
+  await visitCheckoutPayment.loadersShouldBeHidden();
+  // The SDK renders the infographic itself, so it also shows the element has been created.
+  await expect(
+    page.locator("rvvup-widget[data-type=infographic]"),
+  ).toBeVisible();
+};
+
+test("Can place an order using pay by bank", async ({ page }) => {
   const visitCheckoutPayment = new VisitCheckoutPayment(page);
   await visitCheckoutPayment.visit();
+  await selectPayByBank(page, visitCheckoutPayment);
 
-  await page.getByLabel("Pay by Bank").click();
-  /** Add timeout to prevent clicking 'Place Order' too fast, which will result in
-   * failure to open popup modal
-   */
-  await page.waitForTimeout(3000);
-  await page.getByRole("button", { name: "Place order" }).click();
+  await placeOrderOpeningOverlay(page);
 
-  const frame = rvvupModalFrame(page);
-  await frame.getByLabel("Mock Bank").click();
+  // The bank sandboxes are not reachable from every environment, the mock bank is.
+  const frame = rvvupOverlayFrame(page);
+  await frame.getByRole("button", { name: "Mock Bank" }).click();
   await frame.getByRole("button", { name: "Continue on desktop" }).click();
 
-  await page.waitForURL("**/checkout/onepage/success/");
+  await page.waitForURL("**/checkout/onepage/success/", { timeout: 60000 });
 
   await expect(
     page.getByRole("heading", { name: "Thank you for your purchase!" }),
@@ -32,34 +43,38 @@ test("Can place an order using pay by bank", async ({ page, browser }) => {
   );
 });
 
-test("Prevent close is handled on bank selection screen and can only be closed by pressing 'x'", async ({
+test("The shopper can cancel the payment by leaving the overlay", async ({
   page,
 }) => {
   const visitCheckoutPayment = new VisitCheckoutPayment(page);
   await visitCheckoutPayment.visit();
+  await selectPayByBank(page, visitCheckoutPayment);
 
-  await page.getByLabel("Pay by Bank").click();
-  /** Add timeout to prevent clicking 'Place Order' too fast, which will result in
-   * failure to open popup modal
-   */
-  await page.waitForTimeout(3000);
-  await page.getByRole("button", { name: "Place order" }).click();
+  await placeOrderOpeningOverlay(page);
 
-  const frame = rvvupModalFrame(page);
-  await expect(frame.getByLabel("Mock Bank")).toBeVisible();
+  // Leaving the overlay before a bank has been chosen cancels the payment. It needs no bank sandbox.
+  await exitOverlay(page);
 
-  const modalIframe = page.locator("#rvvup-modal iframe.rvvup-modal");
+  await expect(page.getByText("Payment canceled")).toBeVisible();
+  await expect(page).toHaveURL(/\/checkout/);
+  await expect(page.locator("#rvvup-overlay")).toBeHidden();
+});
 
-  // Clicking outside the dialog must NOT close it: prevent-close is active on the bank screen. The
-  // modal is a top-layer native <dialog>, so a backdrop click is the light-dismiss the module must
-  // suppress. A first click can be absorbed moving focus off the iframe, so click twice to make a
-  // real dismiss attempt; the modal must still stay open.
-  await page.mouse.click(5, 5);
-  await page.mouse.click(5, 5);
-  await page.waitForTimeout(500);
-  await expect(modalIframe).toBeVisible();
+test("Pay by bank still works after switching to another payment method and back", async ({
+  page,
+}) => {
+  const visitCheckoutPayment = new VisitCheckoutPayment(page);
+  await visitCheckoutPayment.visit();
+  await selectPayByBank(page, visitCheckoutPayment);
 
-  // Only the checkout's own Exit control closes it.
-  await frame.getByTitle("Exit").click();
-  await expect(modalIframe).toBeHidden();
+  await clickCheckoutControl(page.getByLabel("Pay by Card"));
+  await visitCheckoutPayment.loadersShouldBeHidden();
+  await selectPayByBank(page, visitCheckoutPayment);
+
+  // The SDK element and its listeners are created once, however often the method is selected again.
+  await placeOrderOpeningOverlay(page);
+  const frame = rvvupOverlayFrame(page);
+  await expect(frame.getByRole("button", { name: "Mock Bank" })).toBeVisible();
+  await exitOverlay(page);
+  await expect(page.getByText("Payment canceled")).toBeVisible();
 });

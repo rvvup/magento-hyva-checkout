@@ -85,8 +85,14 @@ $modal = $modelViewModel->createModal()
                             let height = event.data.hasOwnProperty('height') ? event.data.height : null,
                                 width = event.data.hasOwnProperty('width') ? event.data.width : null;
 
-                            document.querySelector('.rvvup-summary').style.width = width + 'px';
-                            document.querySelector('.rvvup-summary').style.height = height + 'px';
+                            /* The summary iframe only exists for the methods that still use one, the
+                               <rvvup-widget> of the SDK driven methods sizes itself but sends this message too. */
+                            const summary = document.querySelector('.rvvup-summary');
+                            if (summary === null) {
+                                break;
+                            }
+                            summary.style.width = width + 'px';
+                            summary.style.height = height + 'px';
                             break;
                         }
                         default:
