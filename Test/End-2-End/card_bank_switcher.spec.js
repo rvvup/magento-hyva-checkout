@@ -7,7 +7,10 @@ import RvvupCardForm, {
 import getCardFlow, { INLINE } from "./Components/CardFlow";
 import Customer from "./Components/Customer";
 import SavedCards from "./Components/PaymentMethods/SavedCards";
-import { rvvupOverlayFrame } from "./Components/RvvupOverlay";
+import {
+  placeOrderOpeningOverlay,
+  rvvupOverlayFrame,
+} from "./Components/RvvupOverlay";
 
 // The bank switcher is part of the inline card form, and the merchant needs the card bank switcher
 // enabled (operations dashboard, card settings) and pay by bank available.
@@ -65,9 +68,7 @@ test.describe("card bank switcher", () => {
     page,
   }) => {
     await card.chooseBankInSwitcher();
-    await clickCheckoutControl(
-      page.getByRole("button", { name: "Place order" }),
-    );
+    await placeOrderOpeningOverlay(page);
 
     const frame = rvvupOverlayFrame(page);
     await expect(frame.locator("body")).toContainText(
