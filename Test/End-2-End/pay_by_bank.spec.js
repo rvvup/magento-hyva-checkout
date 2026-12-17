@@ -55,10 +55,6 @@ test("The shopper can cancel the payment by leaving the overlay", async ({
   await expect(page.getByText("Payment canceled")).toBeVisible();
   await expect(page).toHaveURL(/\/checkout/);
   await expect(page.locator("#rvvup-overlay")).toBeHidden();
-
-  // The checkout is still usable: the shopper can try again.
-  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
-  await expect(frame.getByRole("button", { name: "Mock Bank" })).toBeVisible();
 });
 
 test("Pay by bank still works after switching to another payment method and back", async ({

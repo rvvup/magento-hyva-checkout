@@ -1,6 +1,7 @@
-import { rvvupModalFrame } from "./Components/RvvupModal";
+import { rvvupOverlayFrame } from "./Components/RvvupOverlay";
 import { test, expect } from "@playwright/test";
 import VisitCheckoutPayment from "./Pages/VisitCheckoutPayment";
+import clickCheckoutControl from "./Components/CheckoutControl";
 
 test("Can place an order using different billing and shipping address", async ({
   page,
@@ -21,15 +22,18 @@ test("Can place an order using different billing and shipping address", async ({
   await page.getByLabel("ZIP").fill("SW1B 1BB");
   await page.getByLabel("Phone number").fill("+447599999999");
 
-  await page.getByLabel("Pay by Bank").click();
+  await clickCheckoutControl(page.getByLabel("Pay by Bank"));
+  await visitCheckoutPayment.loadersShouldBeHidden();
+  // The SDK renders the infographic itself, so it also shows the element has been created.
+  await expect(
+    page.locator("rvvup-widget[data-type=infographic]"),
+  ).toBeVisible();
 
-  await page.waitForTimeout(3000);
+  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
 
-  await page.getByRole("button", { name: "Place order" }).click();
-
-  // Bank Selector
-  const frame = rvvupModalFrame(page);
-  await frame.getByLabel("Mock Bank").click();
+  // Bank Selector, in the Rvvup overlay the SDK opens
+  const frame = rvvupOverlayFrame(page);
+  await frame.getByRole("button", { name: "Mock Bank" }).click();
   await frame.getByRole("button", { name: "Continue on desktop" }).click();
 
   await page.waitForURL("**/checkout/onepage/success/");
