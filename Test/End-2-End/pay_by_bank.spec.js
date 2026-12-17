@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import VisitCheckoutPayment from "./Pages/VisitCheckoutPayment";
 import clickCheckoutControl from "./Components/CheckoutControl";
-import { rvvupOverlayFrame } from "./Components/RvvupOverlay";
+import { exitOverlay, rvvupOverlayFrame } from "./Components/RvvupOverlay";
 
 const selectPayByBank = async (page, visitCheckoutPayment) => {
   await clickCheckoutControl(page.getByLabel("Pay by Bank"));
@@ -49,8 +49,7 @@ test("The shopper can cancel the payment by leaving the overlay", async ({
   await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
 
   // Leaving the overlay before a bank has been chosen cancels the payment. It needs no bank sandbox.
-  const frame = rvvupOverlayFrame(page);
-  await frame.getByRole("button", { name: "Exit" }).click();
+  await exitOverlay(page);
 
   await expect(page.getByText("Payment canceled")).toBeVisible();
   await expect(page).toHaveURL(/\/checkout/);
@@ -72,6 +71,6 @@ test("Pay by bank still works after switching to another payment method and back
   await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
   const frame = rvvupOverlayFrame(page);
   await expect(frame.getByRole("button", { name: "Mock Bank" })).toBeVisible();
-  await frame.getByRole("button", { name: "Exit" }).click();
+  await exitOverlay(page);
   await expect(page.getByText("Payment canceled")).toBeVisible();
 });
