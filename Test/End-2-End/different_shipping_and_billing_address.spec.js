@@ -1,4 +1,7 @@
-import { rvvupOverlayFrame } from "./Components/RvvupOverlay";
+import {
+  placeOrderOpeningOverlay,
+  rvvupOverlayFrame,
+} from "./Components/RvvupOverlay";
 import { test, expect } from "@playwright/test";
 import VisitCheckoutPayment from "./Pages/VisitCheckoutPayment";
 import clickCheckoutControl from "./Components/CheckoutControl";
@@ -29,7 +32,7 @@ test("Can place an order using different billing and shipping address", async ({
     page.locator("rvvup-widget[data-type=infographic]"),
   ).toBeVisible();
 
-  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
+  await placeOrderOpeningOverlay(page);
 
   // Bank Selector, in the Rvvup overlay the SDK opens
   const frame = rvvupOverlayFrame(page);

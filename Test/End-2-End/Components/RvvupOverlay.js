@@ -40,3 +40,24 @@ export async function exitOverlay(page) {
     await expect(page.locator("#rvvup-overlay")).toBeHidden({ timeout: 5000 });
   }).toPass({ timeout: 40000 });
 }
+
+/**
+ * Clicks Place order until the Rvvup overlay opens.
+ *
+ * Hyva ignores a click that lands while the checkout is still saving, which happens after the shopper has
+ * just filled in or changed their details: nothing is requested and the checkout stays as it was. Click again
+ * until the overlay opens. Place order is disabled while a payment is being started, so an extra click does
+ * not start a second one.
+ */
+export async function placeOrderOpeningOverlay(page) {
+  const placeOrder = page.getByRole("button", { name: "Place order" });
+  const overlay = page.locator("#rvvup-overlay iframe");
+
+  await expect(async () => {
+    if (!(await overlay.isVisible())) {
+      await placeOrder.scrollIntoViewIfNeeded();
+      await placeOrder.click({ timeout: 3000 });
+    }
+    await expect(overlay).toBeVisible({ timeout: 15000 });
+  }).toPass({ timeout: 60000 });
+}

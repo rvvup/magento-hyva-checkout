@@ -1,7 +1,11 @@
 import { test, expect } from "@playwright/test";
 import VisitCheckoutPayment from "./Pages/VisitCheckoutPayment";
 import clickCheckoutControl from "./Components/CheckoutControl";
-import { exitOverlay, rvvupOverlayFrame } from "./Components/RvvupOverlay";
+import {
+  exitOverlay,
+  placeOrderOpeningOverlay,
+  rvvupOverlayFrame,
+} from "./Components/RvvupOverlay";
 
 const selectPayByBank = async (page, visitCheckoutPayment) => {
   await clickCheckoutControl(page.getByLabel("Pay by Bank"));
@@ -17,7 +21,7 @@ test("Can place an order using pay by bank", async ({ page }) => {
   await visitCheckoutPayment.visit();
   await selectPayByBank(page, visitCheckoutPayment);
 
-  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
+  await placeOrderOpeningOverlay(page);
 
   // The bank sandboxes are not reachable from every environment, the mock bank is.
   const frame = rvvupOverlayFrame(page);
@@ -46,7 +50,7 @@ test("The shopper can cancel the payment by leaving the overlay", async ({
   await visitCheckoutPayment.visit();
   await selectPayByBank(page, visitCheckoutPayment);
 
-  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
+  await placeOrderOpeningOverlay(page);
 
   // Leaving the overlay before a bank has been chosen cancels the payment. It needs no bank sandbox.
   await exitOverlay(page);
@@ -68,7 +72,7 @@ test("Pay by bank still works after switching to another payment method and back
   await selectPayByBank(page, visitCheckoutPayment);
 
   // The SDK element and its listeners are created once, however often the method is selected again.
-  await clickCheckoutControl(page.getByRole("button", { name: "Place order" }));
+  await placeOrderOpeningOverlay(page);
   const frame = rvvupOverlayFrame(page);
   await expect(frame.getByRole("button", { name: "Mock Bank" })).toBeVisible();
   await exitOverlay(page);
