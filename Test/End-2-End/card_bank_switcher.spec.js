@@ -5,6 +5,8 @@ import RvvupCardForm, {
   BANK_SWITCHER_TEST_CARD_NUMBER,
 } from "./Components/PaymentMethods/RvvupCardForm";
 import getCardFlow, { INLINE } from "./Components/CardFlow";
+import Customer from "./Components/Customer";
+import SavedCards from "./Components/PaymentMethods/SavedCards";
 import { rvvupOverlayFrame } from "./Components/RvvupOverlay";
 
 // The bank switcher is part of the inline card form, and the merchant needs the card bank switcher
@@ -81,4 +83,38 @@ test.describe("card bank switcher", () => {
       page.getByRole("heading", { name: "Thank you for your purchase!" }),
     ).toBeVisible();
   });
+});
+
+// Saving a card only applies to a card payment, so the opt in is not offered while a bank is chosen.
+test("a customer is not offered to save the card while a bank is chosen", async ({
+  page,
+}) => {
+  test.skip(
+    (await getCardFlow(page)) !== INLINE,
+    "the merchant does not have the card INLINE flow",
+  );
+
+  await new Customer(page).register();
+  const visitCheckoutPayment = new VisitCheckoutPayment(page);
+  await visitCheckoutPayment.visitAsCustomer();
+  test.skip(
+    !(await page.evaluate(
+      () => rvvup_parameters?.settings?.card?.savedCardsEnabled === true,
+    )),
+    "the merchant has saved cards disabled",
+  );
+
+  const savedCards = new SavedCards(page);
+  await savedCards.selectCard();
+  const card = savedCards.cardForm;
+  await card.typeCardDetails(BANK_SWITCHER_TEST_CARD_NUMBER);
+  await expect(card.bankSwitcher()).toBeVisible();
+  await expect(savedCards.saveCheckbox()).toBeVisible();
+
+  await card.chooseBankInSwitcher();
+  await expect(page.getByText(/paying with barclays/i)).toBeVisible();
+  await expect(savedCards.saveCheckbox()).toBeHidden();
+
+  await card.cancelBankInSwitcher();
+  await expect(savedCards.saveCheckbox()).toBeVisible();
 });
