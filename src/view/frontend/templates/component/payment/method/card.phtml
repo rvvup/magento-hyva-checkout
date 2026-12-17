@@ -35,7 +35,9 @@
         <div id="rvvup-card-new"<?= $savedCards ? ' hidden' : '' ?>>
             <div id="rvvup-card-form-container" class="rvvup-card-form"></div>
             <?php if ($magewire->showSaveCard()): ?>
-                <label class="flex items-center gap-2 mt-4 cursor-pointer" for="rvvup-save-card">
+                <label class="flex items-center gap-2 mt-4 cursor-pointer" for="rvvup-save-card"
+                       x-data="rvvupCardIntent" x-show="isCardPayment"
+                       @rvvup-bank-switcher.window="follow">
                     <input type="checkbox" id="rvvup-save-card" class="form-checkbox">
                     <span><?= $escaper->escapeHtml(__('Save this card for future purchases')) ?></span>
                 </label>

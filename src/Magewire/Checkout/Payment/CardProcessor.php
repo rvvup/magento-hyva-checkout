@@ -83,6 +83,8 @@ class CardProcessor extends AbstractProcessor
         string $publicHash = ''
     ): void {
         $quote = $this->checkoutSession->getQuote();
+        /* The shopper may have tried pay by bank from the card form first, which leaves its method on the quote. */
+        $quote->getPayment()->setMethod($this->getMethodCode());
         $this->savedCardsAvailability->applySavedCard($quote, $this->parameters, $publicHash);
         /* The browser only decides what is asked, the server decides what is allowed. */
         $this->savedCardsAvailability->apply($quote, $this->parameters, $savePaymentMethod && $publicHash === '');
