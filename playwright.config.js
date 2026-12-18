@@ -21,9 +21,12 @@ module.exports = defineConfig({
   fullyParallel: true,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests. */
-  workers: process.env.CI ? 1 : undefined,
+  /* A failing test is retried once: more retries only make a run with an unavailable service last longer. */
+  retries: process.env.CI ? 1 : 0,
+  /* The tests do not share state (each one has its own cart and customer), so they can run side by side. Every
+     checkout page creates a Rvvup checkout through the dev API, which the jobs of the matrix share, and it answers
+     502 under load, so keep this low and raise it with PLAYWRIGHT_WORKERS only after measuring. */
+  workers: process.env.CI ? Number(process.env.PLAYWRIGHT_WORKERS || 2) : undefined,
   /* In CI run every test: stopping after 2 failures left the rest of the suite unreported (e.g. 11 tests did not run). */
   maxFailures: process.env.CI ? 0 : 2,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */

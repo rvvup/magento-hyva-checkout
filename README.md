@@ -25,8 +25,12 @@ The end to end tests, including the saved cards flows, run against Magento 2.4.7
 
 | Hyvä Checkout | Tested |
 |---|---|
-| 1.3.8 to 1.3.14 | Every pull request |
-| latest (1.3.16 at the time of writing) | Every pull request |
+| 1.3.8 | Every pull request and every night |
+| 1.3.9 to 1.3.11, 1.3.13 and 1.3.14 | Every night |
+| 1.3.12 | Every pull request and every night |
+| latest (1.3.16 at the time of writing) | Every pull request and every night |
+
+The nightly run (08:00 UTC) can also be started by hand from the Actions tab (run it on `main` after a merge, as a merge alone does not start it).
 
 Saved cards (the "Save this card" opt in, paying with a saved card and managing cards in My Account) are only verified on 1.3.8 and later, and only for the inline card flow. Older versions of Hyvä Checkout are not covered by the tests.
 

@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<!--
+    Test store only, never part of the module. The storefront gives the Rvvup API 3 seconds (1 to connect) and
+    renders the page without the Rvvup methods and widgets when it does not answer in time. The dev API behind the
+    CI runners regularly does not, and every e2e that needs a Rvvup method then fails at once.
+-->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:noNamespaceSchemaLocation="urn:magento:framework:ObjectManager/etc/config.xsd">
+    <type name="Rvvup\Payments\Model\StorefrontRequestOptions">
+        <arguments>
+            <argument name="timeout" xsi:type="number">20</argument>
+            <argument name="connectTimeout" xsi:type="number">10</argument>
+        </arguments>
+    </type>
+</config>

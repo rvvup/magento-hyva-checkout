@@ -24,3 +24,7 @@ else
     echo "Running setup for version: $RVVUP_HYVA_CHECKOUT_VERSION"
     composer require rvvup/module-magento-payments-hyva-checkout:$RVVUP_HYVA_CHECKOUT_VERSION
 fi
+
+# Test store only: give the storefront more time to wait for the Rvvup API (see the module for why).
+mkdir -p app/code/Rvvup/E2eStorefrontTimeouts
+cp -R /rvvup/e2e-module/. app/code/Rvvup/E2eStorefrontTimeouts/

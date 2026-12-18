@@ -1,6 +1,7 @@
 ARG MAGENTO_VERSION=2
 FROM docker.io/bitnamilegacy/magento-archived:${MAGENTO_VERSION}
 COPY ./docker/scripts /rvvup/scripts
+COPY ./docker/e2e-module /rvvup/e2e-module
 RUN apt-get update &&  apt-get install -y \
     unzip \
     git \
