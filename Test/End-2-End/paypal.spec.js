@@ -117,7 +117,8 @@ test("renders the paypal widget on the standard product page", async ({
     page
       .frameLocator(".rvvup-paypal-paylater-messaging-container iframe")
       .first()
-      .getByText("Pay in 3 interest-free payments of £50.00"),
+      // PayPal writes the amount for the locale it picks for the runner, "£50.00" or "50,00 £".
+      .getByText(/Pay in 3 interest-free payments of (£50\.00|50,00 £)/),
   ).toBeVisible();
 });
 
