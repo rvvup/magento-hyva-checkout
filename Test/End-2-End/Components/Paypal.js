@@ -11,7 +11,10 @@ export default class Paypal {
       .frameLocator(`${containerSelector} iframe`)
       .first();
 
-    await paypalFrame.getByRole("link", { name: "PayPal" }).click();
+    // The buttons also include Pay Later, whose name ("paypal paylater") contains "PayPal" too.
+    await paypalFrame
+      .getByRole("link", { name: "PayPal", exact: true })
+      .click();
 
     await new PaypalPopup(await popupPromise).acceptPayment();
   }

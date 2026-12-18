@@ -6,7 +6,9 @@ namespace Rvvup\PaymentsHyvaCheckout\Magewire\Checkout\Payment;
 
 use Magento\Checkout\Model\Session;
 use Magento\Framework\Serialize\SerializerInterface;
+use Magento\Quote\Model\Quote;
 use Rvvup\Api\Model\PaymentType;
+use Rvvup\Payments\Gateway\Method;
 use Rvvup\Payments\Model\SdkProxy;
 use Rvvup\Payments\ViewModel\Assets;
 use Rvvup\PaymentsHyvaCheckout\Service\GetPaymentActions;
@@ -67,11 +69,30 @@ class YapilyProcessor extends AbstractProcessor
      */
     public function createPaymentSession(string $checkoutId): void
     {
+        $quote = $this->checkoutSession->getQuote();
+        $this->usePayByBank($quote);
+
         $this->paymentSessionResult = $this->paymentSessionManager->create(
-            $this->checkoutSession->getQuote(),
+            $quote,
             $checkoutId,
             $this,
             PaymentType::CHECKOUT
         );
+    }
+
+    /**
+     * The payment session and the order take the payment method from the quote. The shopper can also reach pay by
+     * bank from the card form (its bank switcher), where the quote still holds the card method and the card's
+     * saved card choices, which do not belong to a bank payment.
+     *
+     * @param Quote $quote
+     * @return void
+     */
+    private function usePayByBank(Quote $quote): void
+    {
+        $payment = $quote->getPayment();
+        $payment->setMethod($this->getMethodCode());
+        $payment->unsAdditionalInformation(Method::SAVE_PAYMENT_METHOD);
+        $payment->unsAdditionalInformation(Method::PUBLIC_HASH);
     }
 }

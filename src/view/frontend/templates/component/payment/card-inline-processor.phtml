@@ -13,6 +13,29 @@ use Magento\Framework\View\Element\Template;
      data-quoteamount="<?= $escaper->escapeHtmlAttr($magewire->quoteAmount) ?>"
      data-quotecurrency="<?= $escaper->escapeHtmlAttr($magewire->quoteCurrency) ?>">
     <script>
+        /* Alpine state of the card form, which hides what only applies to a card payment while a bank is chosen
+           in the bank switcher. Hyva runs the CSP friendly build of Alpine, which does not interpret
+           expressions, so the template can only name things registered here. It is registered while the page
+           loads, before Alpine starts and before any card form is rendered. */
+        window.rvvupBankSwitcher = window.rvvupBankSwitcher || {selected: false, bankName: ''};
+        (() => {
+            const registerCardIntent = () => window.Alpine.data('rvvupCardIntent', () => ({
+                payByBank: window.rvvupBankSwitcher.selected,
+                get isCardPayment() {
+                    return !this.payByBank;
+                },
+                follow(event) {
+                    this.payByBank = event.detail.selected;
+                },
+            }));
+
+            if (window.Alpine) {
+                registerCardIntent();
+            } else {
+                document.addEventListener('alpine:init', registerCardIntent);
+            }
+        })();
+
         hyvaCheckout.api.after(() => {
             const blockName = '<?= $escaper->escapeJs($block->getNameInLayout()) ?>';
             const mountSelector = '#rvvup-card-form-container';
@@ -59,6 +82,27 @@ use Magento\Framework\View\Element\Template;
                     markCardFormInvalid(false);
                 }
             });
+
+            /* What the shopper intends to pay with: the card, or the bank they chose in the bank switcher
+               of the card form. Kept on window, like the SDK element, so it survives Hyva re-rendering the
+               payment step and the shopper switching to another method and back. The Alpine component of
+               the card form (rvvupCardIntent, card.phtml) follows it through the event. */
+            const BANK_SWITCHER_SELECT = 'select';
+            const BANK_SWITCHER_CANCEL = 'cancel';
+            const BANK_SWITCHER_EVENT = 'rvvup-bank-switcher';
+
+            /* A saved card wins over a bank chosen in the switcher. Choosing one hides the card form without the
+               SDK reporting that the bank is no longer chosen, and the bank is still there when the shopper
+               goes back to a new card. */
+            const isPayByBankSelected = () => window.rvvupBankSwitcher.selected
+                && getSelectedSavedCard() === ''
+                && Boolean(window.rvvupPayByBank);
+
+            const setBankSwitcher = (selected, bankName) => {
+                window.rvvupBankSwitcher.selected = selected;
+                window.rvvupBankSwitcher.bankName = bankName;
+                window.dispatchEvent(new CustomEvent(BANK_SWITCHER_EVENT, {detail: window.rvvupBankSwitcher}));
+            };
 
             const getQuoteTotal = () => {
                 const dataSet = document.getElementById('rvvup-card-inline').dataset;
@@ -202,6 +246,15 @@ use Magento\Framework\View\Element\Template;
                     }
                     return {paymentSessionId: result.paymentSessionId};
                 });
+                /* The SDK only shows the "Pay with your bank" banner while something listens for this. */
+                card.on('bankSwitcherClick', (data) => {
+                    if (data && data.action === BANK_SWITCHER_SELECT) {
+                        setBankSwitcher(true, data.bankName || '');
+                        window.rvvupPayByBank?.prepare();
+                    } else if (data && data.action === BANK_SWITCHER_CANCEL) {
+                        setBankSwitcher(false, '');
+                    }
+                });
                 card.on('paymentAuthorized', () => completePayment());
                 card.on('paymentCaptured', () => completePayment());
                 card.on('paymentFailed', (data) => {
@@ -276,9 +329,16 @@ use Magento\Framework\View\Element\Template;
                            once the shopper types, so validity must not outlive its form. */
                         isFormValid = false;
                         markCardFormInvalid(false);
+                        /* The same goes for a bank chosen in the switcher: the SDK forgets it with the form,
+                           but only reports so a while after mounting again. */
+                        setBankSwitcher(false, '');
                     },
 
                     validate: async function () {
+                        /* The card form is not what is paid with while a bank is chosen. */
+                        if (isPayByBankSelected()) {
+                            return true;
+                        }
                         /* The SDK reports ready asynchronously, and a shopper paying with a saved card
                            can submit before it has, so wait for it instead of failing at once. */
                         if (!(await waitUntilReady(READY_TIMEOUT_MS))) {
@@ -300,6 +360,10 @@ use Magento\Framework\View\Element\Template;
                     },
 
                     placeOrder: async function () {
+                        if (isPayByBankSelected()) {
+                            return window.rvvupPayByBank.placeOrder();
+                        }
+
                         const card = await getCard().catch(() => null);
                         if (card === null) {
                             throw messages.formUnavailable;
